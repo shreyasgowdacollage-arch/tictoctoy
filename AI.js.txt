@@ -1,0 +1,322 @@
+(() => {
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+/* ---------- Messages ---------- */
+const MSG = {
+  player: [
+    "Wow! You played brilliantly! 🏆",
+    "What a move! You completely outsmarted me!",
+    "Victory is yours! Enjoy your moment!",
+    "That was impressive! You're a natural!",
+    "You got me this time. Well played!",
+    "Champion mode activated! 🎉"],
+  ai: [
+    "Haha! That was a close battle. Better luck next time!",
+    "I saw that move coming! Shall we try again?",
+    "This round is mine, but don't give up!",
+    "Good game! I enjoyed that challenge.",
+    "I won this time. Can you beat me in the next round?",
+    "A tough match! Let's see what happens next time."],
+  draw: [
+    "Looks like we're equally matched!",
+    "Neither of us is giving up! What a game!",
+    "A perfect tie! Rematch?",
+    "That was a close one. Nobody wins today!"],
+  pvp: [
+    "{n} takes the round! 🏆",
+    "Brilliant play, {n}! 🎉",
+    "{n} outsmarted the board!",
+    "What a finish, {n}!",
+    "{n} is on fire! Well played!"]
+};
+const last = {};
+const pick = k => {
+  const a = MSG[k]; let i;
+  do { i = Math.floor(Math.random() * a.length) } while (a.length > 1 && i === last[k]);
+  last[k] = i; return a[i];
+};
+
+/* ---------- State ---------- */
+let S = {
+  mode: 'ai', diff: 'medium', n: { x: 'Player', o: 'AI' },
+  b: Array(9).fill(''), turn: 'X', over: true, busy: false,
+  sc: { x: 0, o: 0, d: 0 }, hist: [], round: 0
+};
+
+/* ---------- Sound ---------- */
+let muted = false, ac = null;
+function tone(f, d = .12, t = 'sine', at = 0, v = .07) {
+  if (muted) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain(), s = ac.currentTime + at;
+    o.type = t; o.frequency.value = f;
+    g.gain.setValueAtTime(v, s);
+    g.gain.exponentialRampToValueAtTime(.001, s + d);
+    o.connect(g).connect(ac.destination);
+    o.start(s); o.stop(s + d);
+  } catch (e) {}
+}
+const sfx = {
+  x: () => tone(540, .1, 'triangle'),
+  o: () => tone(400, .1, 'triangle'),
+  win: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, .25, 'sine', i * .12, .09)),
+  lose: () => [400, 330, 260].forEach((f, i) => tone(f, .28, 'triangle', i * .15)),
+  draw: () => [440, 440].forEach((f, i) => tone(f, .2, 'sine', i * .18))
+};
+$('#snd').onclick = () => {
+  muted = !muted;
+  $('#snd').textContent = muted ? '🔇' : '🔊';
+  if (!muted) tone(600, .08);
+};
+$('#thm').onclick = () => {
+  const l = document.documentElement.dataset.theme !== 'light';
+  document.documentElement.dataset.theme = l ? 'light' : 'dark';
+  $('#thm').textContent = l ? '☀️' : '🌙';
+};
+
+/* ---------- Home screen ---------- */
+function seg(id, cb) {
+  $$(`#${id} button`).forEach(b => b.onclick = () => {
+    $$(`#${id} button`).forEach(x => x.classList.remove('on'));
+    b.classList.add('on'); cb(b.dataset.v);
+  });
+}
+seg('modeSeg', v => {
+  S.mode = v;
+  $('#diffBox').classList.toggle('hidden', v !== 'ai');
+  $('#n2').classList.toggle('hidden', v === 'ai');
+  $('#names').classList.toggle('one', v === 'ai');
+  $('#n1').placeholder = v === 'ai' ? 'Your name' : 'Player 1 name (X)';
+  $('#n2').placeholder = 'Player 2 name (O)';
+});
+seg('diffSeg', v => S.diff = v);
+
+const clean = (s, d) => (s || '').trim().slice(0, 14) || d;
+$('#start').onclick = () => {
+  S.n.x = clean($('#n1').value, S.mode === 'ai' ? 'Player' : 'Player 1');
+  S.n.o = S.mode === 'ai' ? 'AI' : clean($('#n2').value, 'Player 2');
+  sfx.x(); newGame();
+  $('#home').classList.add('hidden');
+  $('#game').classList.remove('hidden');
+  window.scrollTo(0, 0);
+};
+function goHome() {
+  closeOv(); S.over = true;
+  $('#game').classList.add('hidden');
+  $('#home').classList.remove('hidden');
+}
+$('#home-btn').onclick = goHome;
+$('#ovHome').onclick = goHome;
+
+/* ---------- Game flow ---------- */
+const boardEl = $('#board');
+for (let i = 0; i < 9; i++) {
+  const c = document.createElement('button');
+  c.className = 'cell';
+  c.setAttribute('role', 'gridcell');
+  c.setAttribute('aria-label', 'Square ' + (i + 1));
+  c.onclick = () => play(i);
+  boardEl.appendChild(c);
+}
+const cells = [...boardEl.children];
+const esc = s => s.replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+
+function labels() {
+  $('#l-x').textContent = S.mode === 'ai' ? S.n.x + ' Wins' : S.n.x + ' (X) Wins';
+  $('#l-o').textContent = S.mode === 'ai' ? 'AI Wins' : S.n.o + ' (O) Wins';
+  $('#modeTag').textContent = S.mode === 'ai'
+    ? 'vs AI · ' + S.diff[0].toUpperCase() + S.diff.slice(1)
+    : 'Player vs Player';
+}
+function scores(bump) {
+  ['x', 'o', 'd'].forEach(k => $('#v-' + k).textContent = S.sc[k]);
+  if (bump) {
+    const e = $('#s-' + bump);
+    e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump');
+  }
+}
+function setTurn() {
+  const t = S.turn, name = t === 'X' ? S.n.x : S.n.o;
+  $('#turn').innerHTML = (S.mode === 'ai' && t === 'O')
+    ? '<span class="o">AI is thinking…</span> 🤔'
+    : `<span class="${t === 'O' ? 'o' : ''}">${esc(name)}</span>'s turn (${t})`;
+  cells.forEach(c => c.dataset.g = t);
+}
+function resetBoard() {
+  S.b = Array(9).fill(''); S.turn = 'X'; S.over = false; S.busy = false;
+  cells.forEach(c => { c.textContent = ''; c.className = 'cell'; });
+  boardEl.classList.remove('locked');
+  labels(); setTurn();
+}
+function newGame() {
+  S.sc = { x: 0, o: 0, d: 0 }; S.hist = []; S.round = 0;
+  renderHist(); scores(); resetBoard();
+}
+$('#restart').onclick = () => { closeOv(); resetBoard(); };
+$('#newgame').onclick = () => { closeOv(); newGame(); };
+$('#reset').onclick = () => { S.sc = { x: 0, o: 0, d: 0 }; scores(); closeOv(); resetBoard(); };
+$('#again').onclick = () => { closeOv(); resetBoard(); };
+
+function mark(i, p) {
+  S.b[i] = p;
+  const c = cells[i];
+  c.textContent = p;
+  c.classList.add(p.toLowerCase());
+  p === 'X' ? sfx.x() : sfx.o();
+}
+function play(i) {
+  if (S.over || S.busy || S.b[i]) return;
+  mark(i, S.turn);
+  if (checkEnd()) return;
+  S.turn = S.turn === 'X' ? 'O' : 'X';
+  setTurn();
+  if (S.mode === 'ai' && S.turn === 'O') {
+    S.busy = true; boardEl.classList.add('locked');
+    setTimeout(() => {
+      const m = aiMove();
+      S.busy = false; boardEl.classList.remove('locked');
+      if (S.over) return;
+      mark(m, 'O');
+      if (checkEnd()) return;
+      S.turn = 'X'; setTurn();
+    }, 550 + Math.random() * 350);
+  }
+}
+function winner(b) {
+  for (const l of LINES) {
+    const [a, c, d] = l;
+    if (b[a] && b[a] === b[c] && b[a] === b[d]) return { p: b[a], l };
+  }
+  return null;
+}
+function checkEnd() {
+  const w = winner(S.b);
+  if (w) return finish(w.p, w.l);
+  if (S.b.every(Boolean)) return finish('D');
+  return false;
+}
+
+function finish(p, line) {
+  S.over = true; S.round++;
+  boardEl.classList.add('locked');
+  let msg, icon, cls, txt;
+  if (p === 'D') {
+    S.sc.d++; scores('d');
+    msg = pick('draw'); icon = '🤝'; cls = ''; txt = 'Draw'; sfx.draw();
+  } else {
+    line.forEach(i => cells[i].classList.add('win'));
+    if (p === 'X') {
+      S.sc.x++; scores('x');
+      msg = S.mode === 'ai' ? pick('player') : pick('pvp').replace('{n}', S.n.x);
+      icon = '🏆'; cls = 'x'; txt = S.n.x + ' won';
+      sfx.win(); setTimeout(confetti, 350);
+    } else {
+      S.sc.o++; scores('o');
+      if (S.mode === 'ai') { msg = pick('ai'); icon = '🤖'; sfx.lose(); }
+      else { msg = pick('pvp').replace('{n}', S.n.o); icon = '🏆'; sfx.win(); setTimeout(confetti, 350); }
+      cls = 'o'; txt = S.n.o + ' won';
+    }
+  }
+  S.hist.unshift({ r: S.round, t: txt, c: cls, p });
+  renderHist();
+  $('#turn').textContent = p === 'D' ? "It's a draw!" : (p === 'X' ? S.n.x : S.n.o) + ' wins!';
+  setTimeout(() => {
+    $('#ovIcon').textContent = icon;
+    $('#ovMsg').textContent = msg;
+    $('#ov').classList.add('show');
+    $('#again').focus();
+  }, p === 'D' ? 600 : 1100);
+  return true;
+}
+function closeOv() { $('#ov').classList.remove('show'); }
+function renderHist() {
+  $('#hist').innerHTML = S.hist.slice(0, 30).map(e =>
+    `<li class="${e.c}">Round ${e.r}: ${esc(e.t)}${e.p === 'D' ? '' : ' (' + e.p + ')'}</li>`
+  ).join('');
+  $('#histEmpty').classList.toggle('hidden', S.hist.length > 0);
+}
+
+/* ---------- AI (Minimax) ---------- */
+const empties = b => b.map((v, i) => v ? null : i).filter(i => i !== null);
+
+// O maximizes, X minimizes. Faster wins / slower losses score better.
+function minimax(b, isO, d) {
+  const w = winner(b);
+  if (w) return w.p === 'O' ? 10 - d : d - 10;
+  const e = empties(b);
+  if (!e.length) return 0;
+  let best = isO ? -Infinity : Infinity;
+  for (const i of e) {
+    b[i] = isO ? 'O' : 'X';
+    const s = minimax(b, !isO, d + 1);
+    b[i] = '';
+    best = isO ? Math.max(best, s) : Math.min(best, s);
+  }
+  return best;
+}
+function bestMove(b) {
+  let bs = -Infinity, mv = [];
+  for (const i of empties(b)) {
+    b[i] = 'O';
+    const s = minimax(b, false, 1);
+    b[i] = '';
+    if (s > bs) { bs = s; mv = [i]; } else if (s === bs) mv.push(i);
+  }
+  return mv[Math.floor(Math.random() * mv.length)];
+}
+function randomMove(b) {
+  const e = empties(b);
+  return e[Math.floor(Math.random() * e.length)];
+}
+function tactical(b) { // take an immediate win for O, otherwise block X
+  for (const p of ['O', 'X'])
+    for (const i of empties(b)) {
+      b[i] = p; const w = winner(b); b[i] = '';
+      if (w) return i;
+    }
+  return null;
+}
+function aiMove() {
+  const b = S.b.slice();
+  if (S.diff === 'hard') return bestMove(b);                          // always optimal
+  if (S.diff === 'medium') return Math.random() < .65 ? bestMove(b) : randomMove(b);
+  const t = Math.random() < .3 ? tactical(b) : null;                  // easy
+  return t !== null ? t : randomMove(b);
+}
+
+/* ---------- Confetti ---------- */
+const cv = $('#fx'), cx = cv.getContext('2d');
+let parts = [], raf = 0;
+function size() { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; }
+addEventListener('resize', size); size();
+
+function confetti() {
+  const cols = ['#8b5cf6', '#3b82f6', '#60a5fa', '#c084fc', '#facc15', '#f472b6', '#34d399'];
+  const W = cv.width, H = cv.height, r = devicePixelRatio;
+  for (let i = 0; i < 160; i++) parts.push({
+    x: W / 2 + (Math.random() - .5) * W * .3, y: H * .4,
+    vx: (Math.random() - .5) * 16 * r, vy: (-Math.random() * 16 - 4) * r,
+    w: (6 + Math.random() * 7) * r, h: (4 + Math.random() * 6) * r,
+    r: Math.random() * 6, vr: (Math.random() - .5) * .4,
+    c: cols[i % cols.length], life: 1
+  });
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts.forEach(p => {
+    p.vy += .35 * devicePixelRatio; p.x += p.vx; p.y += p.vy;
+    p.vx *= .99; p.r += p.vr; p.life -= .007;
+    cx.save();
+    cx.globalAlpha = Math.max(p.life, 0);
+    cx.translate(p.x, p.y); cx.rotate(p.r);
+    cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    cx.restore();
+  });
+  parts = parts.filter(p => p.life > 0 && p.y < cv.height + 40);
+  raf = parts.length ? requestAnimationFrame(tick) : 0;
+  if (!raf) cx.clearRect(0, 0, cv.width, cv.height);
+}
+})();
