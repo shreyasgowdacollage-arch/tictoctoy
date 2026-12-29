@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe – Battle of Minds</title>
+<meta name="claude:search" content="A Tic-Tac-Toe mini-game with a friendly AI opponent using Minimax, plus two-player mode. Dark purple and blue look with light theme, score tracking, game history, sounds and confetti. Also known as noughts and crosses.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap');
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;
+--bg1:#0b0720;--bg2:#1b1250;--bg3:#0e2a63;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--text:#f1edff;--muted:#a9a3cf;
+--x:#60a5fa;--o:#c084fc;--acc1:#8b5cf6;--acc2:#3b82f6;--cell:rgba(255,255,255,.08);--cellh:rgba(255,255,255,.16);--win:rgba(250,204,21,.28)}
+:root[data-theme="light"]{color-scheme:light;--bg1:#f1ecff;--bg2:#dfe6ff;--bg3:#e9dcff;--card:rgba(255,255,255,.75);--line:rgba(80,60,160,.2);--text:#1d1547;--muted:#5d5690;
+--x:#2563eb;--o:#7c3aed;--cell:rgba(255,255,255,.85);--cellh:#fff;--win:rgba(250,204,21,.5)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;min-height:100%;font-family:'Sora',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--text);
+background:radial-gradient(900px 600px at 15% 0%,var(--bg2),transparent 60%),radial-gradient(800px 600px at 100% 100%,var(--bg3),transparent 55%),var(--bg1);
+background-attachment:fixed;transition:background .4s,color .4s}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg1)}
+.bar{display:flex;justify-content:flex-end;gap:10px;padding:14px 16px 0;max-width:980px;margin:0 auto}
+button{font:inherit;color:inherit;cursor:pointer}
+.icon{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);backdrop-filter:blur(8px);font-size:18px;transition:transform .2s,background .2s}
+.icon:hover{transform:translateY(-2px) rotate(8deg);background:var(--cellh)}
+.screen{max-width:980px;margin:0 auto;padding:12px 16px 40px}
+.hidden{display:none!important}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;backdrop-filter:blur(12px);box-shadow:0 18px 50px rgba(20,8,80,.28)}
+.btn{border:0;border-radius:14px;padding:12px 20px;font-weight:600;background:var(--card);border:1px solid var(--line);transition:transform .2s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-2px);background:var(--cellh)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(135deg,var(--acc1),var(--acc2));color:#fff;border:0;box-shadow:0 10px 28px rgba(110,80,240,.45)}
+.btn.primary:hover{box-shadow:0 14px 34px rgba(110,80,240,.65);background:linear-gradient(135deg,#9b72ff,#4b8bff)}
+:focus-visible{outline:3px solid var(--acc2);outline-offset:3px}
+/* Home */
+#home{text-align:center}
+.hero{margin:8px auto 22px;width:150px;filter:drop-shadow(0 12px 30px rgba(120,90,255,.55));animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+h1{margin:0;font-size:clamp(2.2rem,8vw,4.2rem);font-weight:800;letter-spacing:.04em;background:linear-gradient(90deg,var(--x),var(--acc1),var(--o));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:8px 0 26px;font-size:1.05rem}
+.setup{max-width:560px;margin:0 auto;text-align:left;display:grid;gap:18px}
+.setup h3{margin:0 0 8px;font-size:.95rem;color:var(--muted);font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.seg button{padding:12px 8px;border-radius:12px;border:1px solid var(--line);background:var(--cell);font-weight:600;transition:.2s}
+.seg button:hover{background:var(--cellh)}
+.seg button.on{background:linear-gradient(135deg,var(--acc1),var(--acc2));color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(100,80,240,.4)}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.names.one{grid-template-columns:1fr}
+input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--cell);color:var(--text);font:inherit}
+input::placeholder{color:var(--muted)}
+.how{font-size:.9rem;color:var(--muted);line-height:1.6;margin:0}
+.how b{color:var(--text)}
+.start{width:100%;padding:16px;font-size:1.1rem}
+/* Game */
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.turn{text-align:center;font-weight:600;font-size:1.15rem;min-height:1.6em;margin-bottom:14px}
+.turn span{color:var(--x)}.turn span.o{color:var(--o)}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,2vw,14px);width:min(100%,440px);margin:0 auto}
+.board.locked .cell{pointer-events:none}
+.cell{aspect-ratio:1;border:1px solid var(--line);border-radius:18px;background:var(--cell);font-family:inherit;font-weight:800;font-size:clamp(2.6rem,12vw,4.6rem);line-height:1;display:grid;place-items:center;transition:background .2s,transform .2s,box-shadow .3s;position:relative}
+.cell:empty:hover{background:var(--cellh);transform:translateY(-3px)}
+.cell:empty:hover::after{content:attr(data-g);opacity:.25;color:var(--text)}
+.cell.x{color:var(--x);text-shadow:0 0 22px var(--x)}
+.cell.o{color:var(--o);text-shadow:0 0 22px var(--o)}
+.cell.x,.cell.o{animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+.cell.win{background:var(--win);box-shadow:0 0 30px rgba(250,204,21,.6);animation:pulse .7s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.07)}}
+.scores{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.score{text-align:center;padding:12px 6px;border-radius:14px;background:var(--cell);border:1px solid var(--line)}
+.score small{display:block;color:var(--muted);font-size:.72rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score b{font-size:1.8rem}
+.score.bump{animation:pop .4s}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px;width:min(100%,440px);margin-inline:auto}
+.actions .btn{padding:11px 8px;font-size:.9rem}
+.side h3{margin:0 0 10px;font-size:1rem}
+#hist{list-style:none;margin:0;padding:0;max-height:300px;overflow-y:auto;display:grid;gap:8px;font-size:.88rem}
+#hist li{padding:9px 12px;border-radius:12px;background:var(--cell);border-left:4px solid var(--muted);animation:pop .3s}
+#hist li.x{border-color:var(--x)}#hist li.o{border-color:var(--o)}
+.empty{color:var(--muted);font-size:.88rem}
+/* Modal + confetti */
+.overlay{position:fixed;inset:0;background:rgba(8,4,30,.6);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px;z-index:50;opacity:0;pointer-events:none;transition:opacity .3s}
+.overlay.show{opacity:1;pointer-events:auto}
+.modal{max-width:400px;width:100%;text-align:center;transform:translateY(24px) scale(.92);transition:transform .35s cubic-bezier(.3,1.5,.5,1);background:var(--bg2);border:1px solid var(--line);border-radius:24px;padding:30px 24px}
+:root[data-theme="light"] .modal{background:#fff}
+.overlay.show .modal{transform:none}
+.modal .big{font-size:3.2rem}
+.modal h2{margin:8px 0 22px;font-size:1.3rem;line-height:1.4}
+.modal .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:60;width:100%;height:100%}
+@media(max-width:800px){.layout{grid-template-columns:1fr}}
+@media(max-width:420px){.names{grid-template-columns:1fr}.card{padding:16px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="icon" id="snd" title="Mute / unmute sound" aria-label="Toggle sound">🔊</button>
+  <button class="icon" id="thm" title="Light / dark theme" aria-label="Toggle theme">🌙</button>
+</div>
+
+<main id="home" class="screen">
+  <svg class="hero" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>
+    <rect x="4" y="4" width="112" height="112" rx="26" fill="url(#g)" opacity=".25"/>
+    <path d="M40 12v96M80 12v96M12 40h96M12 80h96" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+    <path d="M17 17l16 16M33 17L17 33" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="60" cy="60" r="11" fill="none" stroke="#c084fc" stroke-width="6"/>
+    <path d="M87 87l16 16M103 87L87 103" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="94" cy="26" r="11" fill="none" stroke="#c084fc" stroke-width="6"/>
+  </svg>
+  <h1>TIC TAC TOE</h1>
+  <p class="sub">A small game. A big battle of minds.</p>
+  <div class="setup card">
+    <div><h3>Choose a mode</h3>
+      <div class="seg" id="modeSeg"><button data-v="ai" class="on">🤖 Player vs AI</button><button data-v="pvp">👥 Player vs Player</button></div></div>
+    <div id="diffBox"><h3>AI difficulty</h3>
+      <div class="seg" id="diffSeg"><button data-v="easy">Easy</button><button data-v="medium" class="on">Medium</button><button data-v="hard">Hard</button></div></div>
+    <div><h3>Names</h3>
+      <div class="names one" id="names"><input id="n1" maxlength="14" placeholder="Your name" aria-label="Player 1 name"><input id="n2" maxlength="14" placeholder="Player 2 name" aria-label="Player 2 name" class="hidden"></div></div>
+    <p class="how"><b>How to play:</b> Tap an empty square to place your mark. You are <b style="color:var(--x)">X</b> and go first; your opponent is <b style="color:var(--o)">O</b>. Get three in a row — across, down or diagonally — to win.</p>
+    <button class="btn primary start" id="start">Start Game</button>
+  </div>
+</main>
+
+<main id="game" class="screen hidden">
+  <div class="top">
+    <button class="btn" id="home-btn">← Back to Home</button>
+    <span id="modeTag" class="empty"></span>
+  </div>
+  <div class="layout">
+    <section class="card">
+      <div class="scores">
+        <div class="score" id="s-x"><small id="l-x">Player Wins</small><b id="v-x">0</b></div>
+        <div class="score" id="s-d"><small>Draws</small><b id="v-d">0</b></div>
+        <div class="score" id="s-o"><small id="l-o">AI Wins</small><b id="v-o">0</b></div>
+      </div>
+      <div class="turn" id="turn" aria-live="polite"></div>
+      <div class="board" id="board" role="grid" aria-label="Tic Tac Toe board"></div>
+      <div class="actions">
+        <button class="btn primary" id="restart">↻ Restart Game</button>
+        <button class="btn" id="newgame">✦ New Game</button>
+        <button class="btn" id="reset" style="grid-column:1/-1">Reset All Scores</button>
+      </div>
+    </section>
+    <aside class="card side">
+      <h3>Game history</h3>
+      <ul id="hist"></ul><p class="empty" id="histEmpty">No rounds played yet.</p>
+    </aside>
+  </div>
+</main>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovMsg">
+  <div class="modal"><div class="big" id="ovIcon"></div><h2 id="ovMsg"></h2>
+    <div class="row"><button class="btn primary" id="again">Play Again</button><button class="btn" id="ovHome">Home</button></div></div>
+</div>
+<canvas id="fx"></canvas>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+const MSG={
+ player:["Wow! You played brilliantly! 🏆","What a move! You completely outsmarted me!","Victory is yours! Enjoy your moment!","That was impressive! You're a natural!","You got me this time. Well played!","Champion mode activated! 🎉"],
+ ai:["Haha! That was a close battle. Better luck next time!","I saw that move coming! Shall we try again?","This round is mine, but don't give up!","Good game! I enjoyed that challenge.","I won this time. Can you beat me in the next round?","A tough match! Let's see what happens next time."],
+ draw:["Looks like we're equally matched!","Neither of us is giving up! What a game!","A perfect tie! Rematch?","That was a close one. Nobody wins today!"],
+ pvp:["{n} takes the round! 🏆","Brilliant play, {n}! 🎉","{n} outsmarted the board!","What a finish, {n}!","{n} is on fire! Well played!"]};
+const last={};
+const pick=k=>{const a=MSG[k];let i;do{i=Math.floor(Math.random()*a.length)}while(a.length>1&&i===last[k]);last[k]=i;return a[i]};
+
+let S={mode:'ai',diff:'medium',n:{x:'Player',o:'AI'},b:Array(9).fill(''),turn:'X',over:true,busy:false,sc:{x:0,o:0,d:0},hist:[],round:0};
+
+/* ---------- Sound ---------- */
+let muted=false,ac=null;
+function tone(f,d=.12,t='sine',at=0,v=.07){if(muted)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+ const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+at;o.type=t;o.frequency.value=f;
+ g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const sfx={x:()=>tone(540,.1,'triangle'),o:()=>tone(400,.1,'triangle'),
+ win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,.25,'sine',i*.12,.09)),
+ lose:()=>[400,330,260].forEach((f,i)=>tone(f,.28,'triangle',i*.15)),
+ draw:()=>[440,440].forEach((f,i)=>tone(f,.2,'sine',i*.18))};
+$('#snd').onclick=()=>{muted=!muted;$('#snd').textContent=muted?'🔇':'🔊';if(!muted)tone(600,.08)};
+$('#thm').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';
+ document.documentElement.dataset.theme=l?'light':'dark';$('#thm').textContent=l?'☀️':'🌙'};
+
+/* ---------- Home ---------- */
+function seg(id,cb){$$(`#${id} button`).forEach(b=>b.onclick=()=>{$$(`#${id} button`).forEach(x=>x.classList.remove('on'));b.classList.add('on');cb(b.dataset.v)})}
+seg('modeSeg',v=>{S.mode=v;$('#diffBox').classList.toggle('hidden',v!=='ai');$('#n2').classList.toggle('hidden',v==='ai');
+ $('#names').classList.toggle('one',v==='ai');$('#n1').placeholder=v==='ai'?'Your name':'Player 1 name (X)';$('#n2').placeholder='Player 2 name (O)'});
+seg('diffSeg',v=>S.diff=v);
+const clean=(s,d)=>(s||'').trim().slice(0,14)||d;
+$('#start').onclick=()=>{
+ S.n.x=clean($('#n1').value,S.mode==='ai'?'Player':'Player 1');
+ S.n.o=S.mode==='ai'?'AI':clean($('#n2').value,'Player 2');
+ sfx.x();newGame();$('#home').classList.add('hidden');$('#game').classList.remove('hidden');window.scrollTo(0,0)};
+function goHome(){closeOv();S.over=true;$('#game').classList.add('hidden');$('#home').classList.remove('hidden')}
+$('#home-btn').onclick=goHome;$('#ovHome').onclick=goHome;
+
+/* ---------- Game flow ---------- */
+const boardEl=$('#board');
+for(let i=0;i<9;i++){const c=document.createElement('button');c.className='cell';c.setAttribute('role','gridcell');
+ c.setAttribute('aria-label','Square '+(i+1));c.onclick=()=>play(i);boardEl.appendChild(c)}
+const cells=[...boardEl.children];
+
+function labels(){
+ $('#l-x').textContent=S.mode==='ai'?S.n.x+' Wins':S.n.x+' (X) Wins';
+ $('#l-o').textContent=S.mode==='ai'?'AI Wins':S.n.o+' (O) Wins';
+ $('#modeTag').textContent=S.mode==='ai'?'vs AI · '+S.diff[0].toUpperCase()+S.diff.slice(1):'Player vs Player'}
+function scores(bump){['x','o','d'].forEach(k=>$('#v-'+k).textContent=S.sc[k]);
+ if(bump){const e=$('#s-'+bump);e.classList.remove('bump');void e.offsetWidth;e.classList.add('bump')}}
+function setTurn(){const t=S.turn,name=t==='X'?S.n.x:S.n.o;
+ $('#turn').innerHTML=(S.mode==='ai'&&t==='O')?'<span class="o">AI is thinking…</span> 🤔':`<span class="${t==='O'?'o':''}">${esc(name)}</span>'s turn (${t})`;
+ cells.forEach(c=>c.dataset.g=t)}
+const esc=s=>s.replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+function resetBoard(){S.b=Array(9).fill('');S.turn='X';S.over=false;S.busy=false;
+ cells.forEach(c=>{c.textContent='';c.className='cell'});boardEl.classList.remove('locked');labels();setTurn()}
+function newGame(){S.sc={x:0,o:0,d:0};S.hist=[];S.round=0;renderHist();scores();resetBoard()}
+$('#restart').onclick=()=>{closeOv();resetBoard()};
+$('#newgame').onclick=()=>{closeOv();newGame()};
+$('#reset').onclick=()=>{S.sc={x:0,o:0,d:0};scores();closeOv();resetBoard()};
+$('#again').onclick=()=>{closeOv();resetBoard()};
+
+function mark(i,p){S.b[i]=p;const c=cells[i];c.textContent=p;c.classList.add(p.toLowerCase());p==='X'?sfx.x():sfx.o()}
+function play(i){if(S.over||S.busy||S.b[i])return;
+ mark(i,S.turn);if(checkEnd())return;
+ S.turn=S.turn==='X'?'O':'X';setTurn();
+ if(S.mode==='ai'&&S.turn==='O'){S.busy=true;boardEl.classList.add('locked');
+  setTimeout(()=>{const m=aiMove();S.busy=false;boardEl.classList.remove('locked');if(S.over)return;
+   mark(m,'O');if(checkEnd())return;S.turn='X';setTurn()},550+Math.random()*350)}}
+
+function winner(b){for(const l of LINES){const[a,c,d]=l;if(b[a]&&b[a]===b[c]&&b[a]===b[d])return{p:b[a],l}}return null}
+function checkEnd(){const w=winner(S.b);
+ if(w)return finish(w.p,w.l);
+ if(S.b.every(Boolean))return finish('D');return false}
+
+function finish(p,line){S.over=true;S.round++;boardEl.classList.add('locked');
+ let msg,icon,cls,txt;
+ if(p==='D'){S.sc.d++;scores('d');msg=pick('draw');icon='🤝';cls='';txt='Draw';sfx.draw()}
+ else{line.forEach(i=>cells[i].classList.add('win'));
+  if(p==='X'){S.sc.x++;scores('x');msg=S.mode==='ai'?pick('player'):pick('pvp').replace('{n}',S.n.x);icon='🏆';cls='x';txt=S.n.x+' won';sfx.win();setTimeout(confetti,350)}
+  else{S.sc.o++;scores('o');
+   if(S.mode==='ai'){msg=pick('ai');icon='🤖';sfx.lose()}
+   else{msg=pick('pvp').replace('{n}',S.n.o);icon='🏆';sfx.win();setTimeout(confetti,350)}
+   cls='o';txt=S.n.o+' won'}}
+ S.hist.unshift({r:S.round,t:txt,c:cls,p});renderHist();
+ $('#turn').textContent=p==='D'?"It's a draw!":(p==='X'?S.n.x:S.n.o)+' wins!';
+ setTimeout(()=>{$('#ovIcon').textContent=icon;$('#ovMsg').textContent=msg;$('#ov').classList.add('show');$('#again').focus()},p==='D'?600:1100);
+ return true}
+function closeOv(){$('#ov').classList.remove('show')}
+function renderHist(){const h=$('#hist');
+ h.innerHTML=S.hist.slice(0,30).map(e=>`<li class="${e.c}">Round ${e.r}: ${esc(e.t)}${e.p==='D'?' — nobody':' ('+e.p+')'}</li>`.replace('Draw — nobody','Draw')).join('');
+ $('#histEmpty').classList.toggle('hidden',S.hist.length>0)}
+
+/* ---------- AI ---------- */
+const empties=b=>b.map((v,i)=>v?null:i).filter(i=>i!==null);
+function minimax(b,isO,d){const w=winner(b);if(w)return w.p==='O'?10-d:d-10;
+ const e=empties(b);if(!e.length)return 0;
+ let best=isO?-Infinity:Infinity;
+ for(const i of e){b[i]=isO?'O':'X';const s=minimax(b,!isO,d+1);b[i]='';best=isO?Math.max(best,s):Math.min(best,s)}
+ return best}
+function bestMove(b){let bs=-Infinity,mv=[];
+ for(const i of empties(b)){b[i]='O';const s=minimax(b,false,1);b[i]='';
+  if(s>bs){bs=s;mv=[i]}else if(s===bs)mv.push(i)}
+ return mv[Math.floor(Math.random()*mv.length)]}
+function randomMove(b){const e=empties(b);return e[Math.floor(Math.random()*e.length)]}
+function tactical(b){ // immediate win for O, else block X
+ for(const p of['O','X'])for(const i of empties(b)){b[i]=p;const w=winner(b);b[i]='';if(w)return i}return null}
+function aiMove(){const b=S.b.slice();
+ if(S.diff==='hard')return bestMove(b);
+ if(S.diff==='medium')return Math.random()<.65?bestMove(b):randomMove(b);
+ const t=Math.random()<.3?tactical(b):null;return t!==null?t:randomMove(b)}
+
+/* ---------- Confetti ---------- */
+const cv=$('#fx'),cx=cv.getContext('2d');let parts=[],raf=0;
+function size(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio}
+addEventListener('resize',size);size();
+function confetti(){const cols=['#8b5cf6','#3b82f6','#60a5fa','#c084fc','#facc15','#f472b6','#34d399'],W=cv.width,H=cv.height;
+ for(let i=0;i<160;i++)parts.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.4,vx:(Math.random()-.5)*16*devicePixelRatio,vy:(-Math.random()*16-4)*devicePixelRatio,
+  w:(6+Math.random()*7)*devicePixelRatio,h:(4+Math.random()*6)*devicePixelRatio,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:cols[i%cols.length],life:1});
+ if(!raf)raf=requestAnimationFrame(tick)}
+function tick(){cx.clearRect(0,0,cv.width,cv.height);
+ parts.forEach(p=>{p.vy+=.35*devicePixelRatio;p.x+=p.vx;p.y+=p.vy;p.vx*=.99;p.r+=p.vr;p.life-=.007;
+  cx.save();cx.globalAlpha=Math.max(p.life,0);cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.w/2,-p.h/2,p.w,p.h);cx.restore()});
+ parts=parts.filter(p=>p.life>0&&p.y<cv.height+40);
+ raf=parts.length?requestAnimationFrame(tick):0;if(!raf)cx.clearRect(0,0,cv.width,cv.height)}
+})();
+</script>
+</body>
+</html>
