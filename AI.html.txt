@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tic Tac Toe – Battle of Minds</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bar">
+  <button class="icon" id="snd" title="Mute / unmute sound" aria-label="Toggle sound">🔊</button>
+  <button class="icon" id="thm" title="Light / dark theme" aria-label="Toggle theme">🌙</button>
+</div>
+
+<main id="home" class="screen">
+  <svg class="hero" viewBox="0 0 120 120" aria-hidden="true">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs>
+    <rect x="4" y="4" width="112" height="112" rx="26" fill="url(#g)" opacity=".25"/>
+    <path d="M40 12v96M80 12v96M12 40h96M12 80h96" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round"/>
+    <path d="M17 17l16 16M33 17L17 33" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="60" cy="60" r="11" fill="none" stroke="#c084fc" stroke-width="6"/>
+    <path d="M87 87l16 16M103 87L87 103" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="94" cy="26" r="11" fill="none" stroke="#c084fc" stroke-width="6"/>
+  </svg>
+  <h1>TIC TAC TOE</h1>
+  <p class="sub">A small game. A big battle of minds.</p>
+  <div class="setup card">
+    <div><h3>Choose a mode</h3>
+      <div class="seg" id="modeSeg"><button data-v="ai" class="on">🤖 Player vs AI</button><button data-v="pvp">👥 Player vs Player</button></div></div>
+    <div id="diffBox"><h3>AI difficulty</h3>
+      <div class="seg" id="diffSeg"><button data-v="easy">Easy</button><button data-v="medium" class="on">Medium</button><button data-v="hard">Hard</button></div></div>
+    <div><h3>Names</h3>
+      <div class="names one" id="names"><input id="n1" maxlength="14" placeholder="Your name" aria-label="Player 1 name"><input id="n2" maxlength="14" placeholder="Player 2 name" aria-label="Player 2 name" class="hidden"></div></div>
+    <p class="how"><b>How to play:</b> Tap an empty square to place your mark. You are <b style="color:var(--x)">X</b> and go first; your opponent is <b style="color:var(--o)">O</b>. Get three in a row — across, down or diagonally — to win.</p>
+    <button class="btn primary start" id="start">Start Game</button>
+  </div>
+</main>
+
+<main id="game" class="screen hidden">
+  <div class="top">
+    <button class="btn" id="home-btn">← Back to Home</button>
+    <span id="modeTag" class="empty"></span>
+  </div>
+  <div class="layout">
+    <section class="card">
+      <div class="scores">
+        <div class="score" id="s-x"><small id="l-x">Player Wins</small><b id="v-x">0</b></div>
+        <div class="score" id="s-d"><small>Draws</small><b id="v-d">0</b></div>
+        <div class="score" id="s-o"><small id="l-o">AI Wins</small><b id="v-o">0</b></div>
+      </div>
+      <div class="turn" id="turn" aria-live="polite"></div>
+      <div class="board" id="board" role="grid" aria-label="Tic Tac Toe board"></div>
+      <div class="actions">
+        <button class="btn primary" id="restart">↻ Restart Game</button>
+        <button class="btn" id="newgame">✦ New Game</button>
+        <button class="btn" id="reset" style="grid-column:1/-1">Reset All Scores</button>
+      </div>
+    </section>
+    <aside class="card side">
+      <h3>Game history</h3>
+      <ul id="hist"></ul><p class="empty" id="histEmpty">No rounds played yet.</p>
+    </aside>
+  </div>
+</main>
+
+<div class="overlay" id="ov" role="dialog" aria-modal="true" aria-labelledby="ovMsg">
+  <div class="modal"><div class="big" id="ovIcon"></div><h2 id="ovMsg"></h2>
+    <div class="row"><button class="btn primary" id="again">Play Again</button><button class="btn" id="ovHome">Home</button></div></div>
+</div>
+<canvas id="fx"></canvas>
+
+<script src="script.js"></script>
+</body>
+</html>
